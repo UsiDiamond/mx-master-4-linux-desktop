@@ -12,7 +12,17 @@
 # Bind it from the radial menu (or any hotkey): a bare `mx4-playpause`.
 set -euo pipefail
 
-QDBUS="$(command -v qdbus6 || command -v qdbus || true)"
+# Use qdbus only if it really answers: on Ubuntu/Mint /usr/bin/qdbus is often
+# the qtchooser stub, which prints "could not find a Qt installation" and still
+# exits 0, so a bare `command -v` check left the player list empty.
+QDBUS=""
+for candidate in qdbus6 qdbus; do
+    if command -v "${candidate}" >/dev/null 2>&1 \
+       && "${candidate}" 2>/dev/null | grep -q 'org\.freedesktop\.DBus'; then
+        QDBUS="${candidate}"
+        break
+    fi
+done
 
 # Print every MPRIS player bus name, one per line (whitespace-trimmed).
 list_players() {
@@ -45,8 +55,11 @@ playpause() {
         "${QDBUS}" "$1" /org/mpris/MediaPlayer2 \
             org.mpris.MediaPlayer2.Player.PlayPause
     else
-        dbus-send --session --dest="$1" /org/mpris/MediaPlayer2 \
-            org.mpris.MediaPlayer2.Player.PlayPause
+        # --type=method_call is required: without it (or --print-reply)
+        # dbus-send emits a *signal*, which the player silently ignores.
+        dbus-send --session --type=method_call --print-reply --dest="$1" \
+            /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.PlayPause \
+            >/dev/null
     fi
 }
 

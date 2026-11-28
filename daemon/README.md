@@ -256,7 +256,8 @@ daemon watches the raw-XY reporting for a slide past `[trigger] flick_start`
 displacement and drives the overlay's flick-to-pick ring (or the media panel's
 seek-scrub) instead of a plain hold. Gated by `[trigger] flick`; see the root
 [`README.md`](../README.md#enable-flick--seek-scrub) for the raw-XY reporting
-prerequisite (Solaar "Mouse Gestures" mode) and `tests/test_daemon.py` for the
+prerequisite (set by the daemon when standalone; Solaar "Mouse Gestures" mode
+under Solaar) and `tests/test_daemon.py` for the
 flick/seek-scrub state-transition coverage.
 
 **Only one process can own the divert.** The daemon cheaply scans `/proc` for

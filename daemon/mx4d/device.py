@@ -120,16 +120,45 @@ def _sysfs_hid_id(hidraw_node: str) -> str:
     return ""
 
 
-def list_receiver_nodes() -> list[str]:
-    """Return ``/dev/hidraw*`` nodes whose HID_NAME is a Logitech receiver.
+# HID++ lives on the one receiver interface whose report descriptor declares
+# the short (0x10) and long (0x11) HID++ reports ("Report ID" item 0x85). A
+# write to any other interface fails with EPIPE, and that stall also fails the
+# *next* write on the receiver, even one made by another process (e.g.
+# Familiar applying its settings at the same moment), so never probe them.
+_HIDPP_REPORT_ID_ITEMS = (b"\x85\x10", b"\x85\x11")
 
-    Bolt-receiver nodes (where an MX Master 4 pairs) are listed first, then the
-    rest; within each group the order is deterministic.
+
+def is_hidpp_descriptor(descriptor: bytes) -> bool:
+    """Return ``True`` if a HID report descriptor declares the HID++ reports."""
+    return all(item in descriptor for item in _HIDPP_REPORT_ID_ITEMS)
+
+
+def _sysfs_is_hidpp(hidraw_node: str) -> Optional[bool]:
+    """Whether ``hidraw_node`` speaks HID++, or ``None`` if it can't be told."""
+    name = os.path.basename(hidraw_node)
+    path = f"/sys/class/hidraw/{name}/device/report_descriptor"
+    try:
+        with open(path, "rb") as fh:
+            return is_hidpp_descriptor(fh.read())
+    except OSError:
+        return None
+
+
+def list_receiver_nodes() -> list[str]:
+    """Return the HID++ ``/dev/hidraw*`` nodes of Logitech receivers.
+
+    Receiver interfaces whose report descriptor shows they are not HID++ are
+    skipped (see :data:`_HIDPP_REPORT_ID_ITEMS`); a node whose descriptor
+    cannot be read is kept, so the scan never misses the mouse. Bolt-receiver
+    nodes (where an MX Master 4 pairs) are listed first, then the rest; within
+    each group the order is deterministic.
     """
     bolt: list[str] = []
     other: list[str] = []
     for node in sorted(glob.glob("/dev/hidraw*")):
         if RECEIVER_HID_NAME not in _sysfs_hid_name(node):
+            continue
+        if _sysfs_is_hidpp(node) is False:
             continue
         if BOLT_RECEIVER_PID in _sysfs_hid_id(node).upper():
             bolt.append(node)
@@ -175,7 +204,14 @@ def _ping_with_retries(transport: HidppTransport, attempts: int) -> bool:
         except HidppError:
             return True  # an error reply still proves the index is present
         except OSError:
-            return False  # write rejected; retrying will not help
+            # A broken pipe usually means the wrong interface, which is
+            # deterministic. But on a Bolt receiver the stall left by probing a
+            # sibling (non-HID++) interface also fails the NEXT write on the
+            # real HID++ node once, so a single retry is needed before giving up.
+            if attempt == 0 and attempts > 1:
+                time.sleep(WAKE_RETRY_DELAY)
+                continue
+            return False
         except HidppTimeout:
             if attempt + 1 < attempts:
                 time.sleep(WAKE_RETRY_DELAY)

@@ -17,10 +17,15 @@ Item {
     property bool highlighted: false
     property string label: ""
     property string iconName: ""
+    // Fill alpha of the wedge ([radial] opacity; 1.0 = solid) and the opacity
+    // of its icon + label (follows fillAlpha or stays 1.0, per config).
+    property real fillAlpha: 0.82
+    property real contentOpacity: 1.0
 
-    // Color scheme (translucent, looks clean on transparent bg).
-    readonly property color baseColor: Qt.rgba(0.12, 0.13, 0.18, 0.82)
-    readonly property color hiColor: Qt.rgba(0.20, 0.55, 0.95, 0.92)
+    // Color scheme. The highlight never drops below 0.85 so the hovered wedge
+    // stays obvious even on a very translucent ring.
+    readonly property color baseColor: Qt.rgba(0.12, 0.13, 0.18, fillAlpha)
+    readonly property color hiColor: Qt.rgba(0.20, 0.55, 0.95, Math.max(fillAlpha, 0.85))
 
     // Mid-angle of this wedge, used to place the icon/label.
     readonly property real midDeg: startAngle + sweep / 2
@@ -30,12 +35,14 @@ Item {
     Shape {
         anchors.fill: parent
         asynchronous: false
-        preferredRendererType: Shape.GeometryRenderer
+        // preferredRendererType (Qt >= 6.6) dropped: Qt 6.4 (Ubuntu 24.04 / Mint 22)
+        // rejects the unknown property and the whole Segment type fails to load.
+        // GeometryRenderer is the default renderer anyway.
 
         ShapePath {
             id: wedge
             fillColor: seg.highlighted ? seg.hiColor : seg.baseColor
-            strokeColor: Qt.rgba(1, 1, 1, seg.highlighted ? 0.85 : 0.18)
+            strokeColor: Qt.rgba(1, 1, 1, seg.highlighted ? 0.85 : 0.18 * seg.fillAlpha)
             strokeWidth: seg.highlighted ? 2.5 : 1.0
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
@@ -84,6 +91,7 @@ Item {
         width: 96
         x: seg.centerX + seg.labelRadius * Math.cos(seg.midRad) - width / 2
         y: seg.centerY + seg.labelRadius * Math.sin(seg.midRad) - height / 2
+        opacity: seg.contentOpacity
         scale: seg.highlighted ? 1.12 : 1.0
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
 

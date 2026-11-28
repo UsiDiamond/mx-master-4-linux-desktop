@@ -77,6 +77,10 @@ class ConfigModel : public QObject
     Q_PROPERTY(QString centerLabel READ centerLabel WRITE setCenterLabel NOTIFY changed)
     Q_PROPERTY(QString centerIcon READ centerIcon WRITE setCenterIcon NOTIFY changed)
     Q_PROPERTY(QString defaultMenu READ defaultMenu WRITE setDefaultMenu NOTIFY changed)
+    // [radial] look: ring opacity in percent (20..100) and the dim backdrop.
+    Q_PROPERTY(int ringOpacity READ ringOpacity WRITE setRingOpacity NOTIFY changed)
+    Q_PROPERTY(bool ringBackdrop READ ringBackdrop WRITE setRingBackdrop NOTIFY changed)
+    Q_PROPERTY(bool iconsFollowOpacity READ iconsFollowOpacity WRITE setIconsFollowOpacity NOTIFY changed)
 
     // [overlay]
     Q_PROPERTY(QString overlayCommand READ overlayCommand WRITE setOverlayCommand NOTIFY changed)
@@ -105,6 +109,9 @@ public:
     QString centerLabel() const { return m_centerLabel; }
     QString centerIcon() const { return m_centerIcon; }
     QString defaultMenu() const { return m_defaultMenu; }
+    int ringOpacity() const { return m_ringOpacity; }
+    bool ringBackdrop() const { return m_ringBackdrop; }
+    bool iconsFollowOpacity() const { return m_iconsFollowOpacity; }
     QString overlayCommand() const { return m_overlayCommand; }
     QVariantList sources() const { return m_sources; }
     QVariantList segments() const { return m_segments; }
@@ -120,6 +127,9 @@ public:
     void setCenterLabel(const QString &v);
     void setCenterIcon(const QString &v);
     void setDefaultMenu(const QString &v);
+    void setRingOpacity(int v);
+    void setRingBackdrop(bool v);
+    void setIconsFollowOpacity(bool v);
     void setOverlayCommand(const QString &v);
 
 public slots:
@@ -183,6 +193,9 @@ private:
     QString m_centerLabel = QStringLiteral("Task Manager");
     QString m_centerIcon = QStringLiteral("utilities-system-monitor");
     QString m_defaultMenu = QStringLiteral("default");
+    int m_ringOpacity = 82;    // percent (82 = original look); overlay clamps 20..100
+    bool m_ringBackdrop = true;
+    bool m_iconsFollowOpacity = true;
     // [overlay]
     QString m_overlayCommand = QStringLiteral("mx4-radial");
 

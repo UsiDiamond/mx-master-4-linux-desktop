@@ -26,11 +26,17 @@ Rectangle {
         easing.type: Easing.OutCubic
     }
 
-    // Soft dim backdrop so the menu reads on any wallpaper. Clicking it cancels.
+    // Soft dim backdrop so the menu reads on any wallpaper. Clicking outside the
+    // ring still cancels when it is hidden ([radial] backdrop = false).
     Rectangle {
         anchors.fill: parent
+        visible: showBackdrop
         color: Qt.rgba(0, 0, 0, 0.28 * root.openProgress)
     }
+
+    // [radial] opacity drives the fill alpha of the wedges and hub (1.0 = solid);
+    // icons/labels follow it only when [radial] icons_follow_opacity is on.
+    readonly property real contentOpacity: iconsFollowOpacity ? ringOpacity : 1.0
 
     // The whole ring scales/fades in.
     Item {
@@ -62,6 +68,8 @@ Rectangle {
                 label: modelData.label
                 iconName: modelData.icon
                 highlighted: Radial.highlightedIndex === index
+                fillAlpha: ringOpacity
+                contentOpacity: root.contentOpacity
             }
         }
 
@@ -74,15 +82,16 @@ Rectangle {
             x: root.cx - width / 2
             y: root.cy - height / 2
             color: Radial.centerHighlighted
-                   ? Qt.rgba(0.20, 0.55, 0.95, 0.95)
-                   : Qt.rgba(0.10, 0.11, 0.16, 0.92)
-            border.color: Qt.rgba(1, 1, 1, Radial.centerHighlighted ? 0.85 : 0.25)
+                   ? Qt.rgba(0.20, 0.55, 0.95, Math.max(ringOpacity, 0.85))
+                   : Qt.rgba(0.10, 0.11, 0.16, ringOpacity)
+            border.color: Qt.rgba(1, 1, 1, Radial.centerHighlighted ? 0.85 : 0.25 * ringOpacity)
             border.width: Radial.centerHighlighted ? 2.5 : 1.0
             Behavior on color { ColorAnimation { duration: 120 } }
 
             Column {
                 anchors.centerIn: parent
                 spacing: 3
+                opacity: root.contentOpacity
                 Image {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 44; height: 44
