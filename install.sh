@@ -59,9 +59,14 @@ case "$PM" in
         REQ=(python3 python3-dbus python3-gi python3-xlib
              cmake ninja-build g++ pkg-config
              qt6-base-dev qt6-declarative-dev)
+        # The QtQml / Templates runtime modules are only *Recommends* of the
+        # QtQuick ones, so --no-install-recommends skips them and the overlay
+        # then fails at runtime ("QtQml.WorkerScript is not installed").
         OPT=(qml6-module-qtquick qml6-module-qtquick-controls
              qml6-module-qtquick-shapes qml6-module-qtquick-layouts
-             qml6-module-qtquick-window liblayershellqtinterface-dev)
+             qml6-module-qtquick-window qml6-module-qtquick-templates
+             qml6-module-qtqml qml6-module-qtqml-workerscript
+             qml6-module-qtqml-models liblayershellqtinterface-dev)
         PM_UPDATE="$SUDO apt-get update -qq"
         PM_INSTALL="$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends"
         ;;
