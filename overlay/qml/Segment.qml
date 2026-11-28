@@ -30,7 +30,9 @@ Item {
     Shape {
         anchors.fill: parent
         asynchronous: false
-        preferredRendererType: Shape.GeometryRenderer
+        // preferredRendererType (Qt >= 6.6) dropped: Qt 6.4 (Ubuntu 24.04 / Mint 22)
+        // rejects the unknown property and the whole Segment type fails to load.
+        // GeometryRenderer is the default renderer anyway.
 
         ShapePath {
             id: wedge
