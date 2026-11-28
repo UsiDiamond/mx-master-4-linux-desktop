@@ -25,10 +25,11 @@ Rectangle {
         return m + ":" + (r < 10 ? "0" + r : r);
     }
 
-    // Dim backdrop; clicking it (outside the card) closes the panel.
+    // Dim backdrop; clicking it (outside the card) closes the panel. With
+    // [radial] backdrop = false it stays clickable but fully transparent.
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.30 * root.openProgress)
+        color: Qt.rgba(0, 0, 0, (showBackdrop ? 0.30 : 0.0) * root.openProgress)
         MouseArea { anchors.fill: parent; onClicked: Media.dismiss() }
     }
 

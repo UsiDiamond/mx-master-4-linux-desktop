@@ -346,6 +346,13 @@ void ConfigModel::load()
                              QStringLiteral("utilities-system-monitor")).toString();
     m_defaultMenu = ini.value(QStringLiteral("radial/default_menu"),
                               QStringLiteral("default")).toString();
+    bool opacityOk = false;
+    const int opacity =
+        ini.value(QStringLiteral("radial/opacity"), 82).toInt(&opacityOk);
+    m_ringOpacity = opacityOk ? qBound(20, opacity, 100) : 82;
+    m_ringBackdrop = toBool(ini.value(QStringLiteral("radial/backdrop")), true);
+    m_iconsFollowOpacity =
+        toBool(ini.value(QStringLiteral("radial/icons_follow_opacity")), true);
 
     // [radial] segments
     m_segmentList.clear();
@@ -465,6 +472,12 @@ bool ConfigModel::save()
             m_centerIcon);
     ini.set(QStringLiteral("radial"), QStringLiteral("default_menu"),
             m_defaultMenu);
+    ini.set(QStringLiteral("radial"), QStringLiteral("opacity"),
+            QString::number(m_ringOpacity));
+    ini.set(QStringLiteral("radial"), QStringLiteral("backdrop"),
+            boolStr(m_ringBackdrop));
+    ini.set(QStringLiteral("radial"), QStringLiteral("icons_follow_opacity"),
+            boolStr(m_iconsFollowOpacity));
     ini.set(QStringLiteral("radial"), QStringLiteral("count"),
             QString::number(m_segmentList.size()));
     for (int i = 0; i < m_segmentList.size(); ++i) {
@@ -592,6 +605,22 @@ void ConfigModel::setDefaultMenu(const QString &v)
 {
     if (m_defaultMenu == v) return;
     m_defaultMenu = v; markDirty(); emit changed();
+}
+void ConfigModel::setRingOpacity(int v)
+{
+    v = qBound(20, v, 100);
+    if (m_ringOpacity == v) return;
+    m_ringOpacity = v; markDirty(); emit changed();
+}
+void ConfigModel::setRingBackdrop(bool v)
+{
+    if (m_ringBackdrop == v) return;
+    m_ringBackdrop = v; markDirty(); emit changed();
+}
+void ConfigModel::setIconsFollowOpacity(bool v)
+{
+    if (m_iconsFollowOpacity == v) return;
+    m_iconsFollowOpacity = v; markDirty(); emit changed();
 }
 void ConfigModel::setOverlayCommand(const QString &v)
 {

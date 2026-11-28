@@ -378,6 +378,43 @@ ApplicationWindow {
                 }
             }
 
+            // ====================================================== Look
+            SectionFrame {
+                title: qsTr("Ring appearance")
+                subtitle: qsTr("Applied the next time the ring opens, after saving.")
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        text: qsTr("Opacity")
+                        Layout.preferredWidth: 160
+                    }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 20; to: 100; stepSize: 5
+                        value: Config.ringOpacity
+                        Accessible.name: qsTr("Ring opacity")
+                        onMoved: Config.ringOpacity = Math.round(value)
+                    }
+                    Label {
+                        text: Config.ringOpacity + "%"
+                        Layout.preferredWidth: 44
+                    }
+                }
+                Switch {
+                    text: qsTr("Icons and labels follow the ring opacity")
+                    checked: Config.iconsFollowOpacity
+                    Accessible.name: qsTr("Icons and labels follow the ring opacity")
+                    onToggled: Config.iconsFollowOpacity = checked
+                }
+                Switch {
+                    text: qsTr("Dim background behind the ring")
+                    checked: Config.ringBackdrop
+                    Accessible.name: qsTr("Dim background behind the ring")
+                    onToggled: Config.ringBackdrop = checked
+                }
+            }
+
             // ====================================================== Overlay
             SectionFrame {
                 title: qsTr("Overlay")

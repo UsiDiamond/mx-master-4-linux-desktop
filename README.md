@@ -97,6 +97,9 @@ flick_start = 260        ; slide distance that distinguishes a flick from a tap
 [radial]
 center/command = plasma-systemmonitor   ; auto-detected Task Manager
 default_menu = default
+opacity = 82                 ; ring fill opacity, 20-100 (100 = solid)
+icons_follow_opacity = true  ; false keeps icons/labels fully opaque
+backdrop = true              ; dim square behind the ring and media panel
 
 [source:focus]
 enabled = true

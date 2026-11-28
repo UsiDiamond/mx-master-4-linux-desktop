@@ -11,7 +11,9 @@
 #include <QQuickView>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QSettings>
 #include <QTimer>
+#include <QtGlobal>
 
 #include "DaemonHaptics.h"
 #include "MenuConfig.h"
@@ -56,6 +58,47 @@ public:
     }
 };
 
+// Overlay look, from [radial] in config.ini:
+//   opacity              = 20..100     fill opacity of the ring in percent
+//                                      (100 = solid; floor keeps it visible;
+//                                      default 82 = the original translucent look)
+//   icons_follow_opacity = true|false  icons/labels fade with the ring, or
+//                                      stay fully opaque
+//   backdrop             = true|false  dim square behind the ring / media panel
+// Read on every show so edits apply without restarting the overlay.
+constexpr int kMinRingOpacityPct = 20;
+constexpr int kDefaultRingOpacityPct = 82;
+
+bool iniBool(const QSettings &ini, const QString &key, bool fallback)
+{
+    const QString s = ini.value(key).toString().trimmed().toLower();
+    if (s.isEmpty()) {
+        return fallback;
+    }
+    if (s == QLatin1String("false") || s == QLatin1String("0")
+        || s == QLatin1String("no") || s == QLatin1String("off")) {
+        return false;
+    }
+    return true;
+}
+
+void applyAppearance(QQuickView *view)
+{
+    const QSettings ini(MenuConfig::configPath(), QSettings::IniFormat);
+    bool ok = false;
+    int pct = ini.value(QStringLiteral("radial/opacity"), kDefaultRingOpacityPct)
+                  .toInt(&ok);
+    pct = ok ? qBound(kMinRingOpacityPct, pct, 100) : kDefaultRingOpacityPct;
+    QQmlContext *ctx = view->rootContext();
+    ctx->setContextProperty(QStringLiteral("ringOpacity"), pct / 100.0);
+    ctx->setContextProperty(
+        QStringLiteral("iconsFollowOpacity"),
+        iniBool(ini, QStringLiteral("radial/icons_follow_opacity"), true));
+    ctx->setContextProperty(
+        QStringLiteral("showBackdrop"),
+        iniBool(ini, QStringLiteral("radial/backdrop"), true));
+}
+
 // Build (or rebuild) the QQuickView for a fresh menu show. Returns a raw
 // pointer owned by the QObject tree (parented to app).
 QQuickView *makeView(QGuiApplication &app,
@@ -75,6 +118,7 @@ QQuickView *makeView(QGuiApplication &app,
 
     view->rootContext()->setContextProperty(QStringLiteral("Radial"),
                                              controller);
+    applyAppearance(view);
 
     // Backend-appropriate frameless/translucent/top-most setup BEFORE loading
     // the QML so the surface role is set before first map.
@@ -171,6 +215,7 @@ int main(int argc, char *argv[])
         v->engine()->addImageProvider(QStringLiteral("theme"),
                                        new ThemeIconProvider);
         v->rootContext()->setContextProperty(QStringLiteral("Media"), mpris);
+        applyAppearance(v);
         platform->configure(v, QSize(kMediaWidth, kMediaHeight));
         v->setSource(QUrl(QStringLiteral("qrc:/qml/MediaPanel.qml")));
         if (v->status() == QQuickView::Error) {
