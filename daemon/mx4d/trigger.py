@@ -47,6 +47,7 @@ from __future__ import annotations
 import atexit
 import logging
 import threading
+import time
 from collections.abc import Callable
 from typing import Optional
 
@@ -81,6 +82,13 @@ REPROG_EVENT_DIVERTED_RAW_XY = 0x01
 
 # The MX Master 4 haptic "Actions Ring" panel control id.
 ACTIONS_RING_CID = 0x01A0
+
+# Receiver (HID++ 1.0) device-connection notification: sub id, link-down bit.
+RECEIVER_CONNECTION_SUB_ID = 0x41
+RECEIVER_LINK_DOWN = 0x40
+# After a reconnect, wait a moment for the mouse to settle, then re-divert.
+REDIVERT_DELAY = 0.7
+REDIVERT_ATTEMPTS = 4
 
 # setCidReporting flag bits (flags byte 1). Each value bit is followed by its
 # "valid"/update bit, as in Solaar (flag | flag << 1) and Familiar. Verified on
@@ -241,6 +249,13 @@ class TriggerWatcher:
             self.transport.add_notification_callback(
                 self._on_notification, self.reprog_index
             )
+            if self.divert:
+                # A diversion is forgotten whenever the mouse powers down (deep
+                # sleep, power switch, Easy-Switch away and back). The receiver
+                # announces the reconnect, so re-capture the panel then.
+                self.transport.add_notification_callback(
+                    self._on_connection, RECEIVER_CONNECTION_SUB_ID
+                )
             self._started = True
             if self.divert and not self._atexit_registered:
                 # Only register the restore hook when WE did the diverting.
@@ -326,6 +341,9 @@ class TriggerWatcher:
             )
             if not self.divert:
                 return  # listen-only: we never diverted, nothing to restore
+            self.transport.remove_notification_callback(
+                self._on_connection, RECEIVER_CONNECTION_SUB_ID
+            )
 
             params = build_set_cid_reporting_params(self.cid, divert=False)
             if self.confirm:
@@ -359,6 +377,45 @@ class TriggerWatcher:
                     self.cid,
                     exc,
                 )
+
+    # -- reconnect handling ---------------------------------------------
+    def _on_connection(self, report: bytes) -> None:
+        """Re-divert the panel when the receiver reports the mouse reconnected.
+
+        HID++ 1.0 device-connection notification (sub id ``0x41``), e.g.
+        ``10 01 41 10 00 ..``: byte 4 bit 6 set means the link went down.
+        Runs on the reader thread, so the confirmed re-divert (which waits for
+        a reply from that same thread) is done on a short-lived worker thread.
+        """
+        if len(report) < 5 or report[0] != 0x10:
+            return
+        if report[1] != self.transport.device_index:
+            return
+        if report[4] & RECEIVER_LINK_DOWN:
+            if self._pressed:
+                # The release will never arrive; drop the stale press.
+                self._cancel_hold_timer()
+                self._pressed = False
+                self._held = False
+            return
+        threading.Thread(
+            target=self._redivert_after_reconnect, name="mx4-redivert", daemon=True
+        ).start()
+
+    def _redivert_after_reconnect(self) -> None:
+        for attempt in range(REDIVERT_ATTEMPTS):
+            time.sleep(REDIVERT_DELAY)
+            if not self._started:
+                return
+            if self._set_divert(True):
+                logger.info(
+                    "mouse reconnected; re-captured Actions Ring CID 0x%04X", self.cid
+                )
+                return
+            logger.debug("re-divert attempt %d failed", attempt + 1)
+        logger.error(
+            "mouse reconnected but CID 0x%04X could not be re-captured", self.cid
+        )
 
     # -- notification handling ------------------------------------------
     def _on_notification(self, report: bytes) -> None:

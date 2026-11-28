@@ -35,6 +35,42 @@ def test_parse_pressed_cids():
     assert parse_pressed_cids(report2) == []
 
 
+def test_reconnect_rediverts(transport, fake_device, monkeypatch):
+    import mx4d.trigger as trig
+
+    monkeypatch.setattr(trig, "REDIVERT_DELAY", 0.01)
+    watcher = TriggerWatcher(transport, 0x0D)
+    assert watcher.start() is True
+
+    def divert_writes() -> list[bytes]:
+        return [
+            r
+            for r in fake_device.requests
+            if r[2] == 0x0D and (r[3] >> 4) == 0x3 and r[6] == 0x33
+        ]
+
+    assert len(divert_writes()) == 1
+    # Link down: nothing is re-sent.
+    fake_device.send_notification(
+        bytes([0x10, fake_device.device_index, 0x41, 0x10, 0x40, 0x42, 0xB0])
+    )
+    time.sleep(0.1)
+    assert len(divert_writes()) == 1
+    # Another device index reconnecting is ignored.
+    fake_device.send_notification(
+        bytes([0x10, fake_device.device_index + 1, 0x41, 0x10, 0x00, 0x42, 0xB0])
+    )
+    time.sleep(0.1)
+    assert len(divert_writes()) == 1
+    # Our mouse reconnects: the panel is diverted again.
+    fake_device.send_notification(
+        bytes([0x10, fake_device.device_index, 0x41, 0x10, 0x00, 0x42, 0xB0])
+    )
+    time.sleep(0.3)
+    assert len(divert_writes()) == 2
+    watcher.stop()
+
+
 def test_press_release_cycle(transport, fake_device):
     presses: list[int] = []
     releases: list[int] = []
