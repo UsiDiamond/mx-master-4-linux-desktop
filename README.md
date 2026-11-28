@@ -78,8 +78,9 @@ mx4d --verbose  # run the daemon in the foreground
 
 ### Enable flick / seek-scrub
 
-The slide gestures need the mouse's raw-XY reporting, which is turned on by putting the
-thumb panel in **Mouse Gestures** mode. In **Solaar** → this device → *Key/Button
+The slide gestures need the mouse's raw-XY reporting. When the daemon captures the panel
+itself (Solaar not running) it turns raw-XY on for you. When Solaar owns the panel, put it
+in **Mouse Gestures** mode there instead: **Solaar** → this device → *Key/Button
 Diversion* → set **Haptic** to **Mouse Gestures**. Tap/hold and haptics work without it.
 
 ## Configuration

@@ -26,19 +26,20 @@ setCidReporting (function ``0x30``) parameter layout — HID++ 2.0 ``0x1B04`` /
 Solaar ``ReprogrammableKeyV4`` semantics::
 
     p0 p1  CID (big-endian)
-    p2     flags byte 1, bit layout:
-             bit0  remap to a different CID (set with valid bit)
-             bit1  divert        (route presses to HID++ notifications)
+    p2     flags byte 1, bit layout (each value bit followed by its valid bit):
+             bit0  divert          (route presses to HID++ notifications)
+             bit1  divert-valid
              bit2  persist divert across power cycles
-             bit3  (reserved)
-             bit4  remap-valid   ("update bit 0")
-             bit5  divert-valid  ("update bit 1")
-             bit6  persist-valid ("update bit 2")
+             bit3  persist-valid
+             bit4  raw-XY          (report sensor movement while held)
+             bit5  raw-XY-valid
+             bit6  force raw-XY
+             bit7  force-raw-XY-valid
     p3 p4  remap target CID (big-endian; 0 when not remapping)
-    p5     flags byte 2 (raw-XY / force-raw etc.) — left 0 here
+    p5     flags byte 2 (analytics etc.) — left 0 here
 
-To *set* the divert bit we send the divert bit (bit1) together with its valid
-mask (bit5); to *clear* it we send the valid mask with the divert bit low.
+To *capture* the panel we send divert + raw-XY with their valid bits (0x33);
+to *release* it we send only the valid bits (0x22).
 """
 
 from __future__ import annotations
@@ -81,10 +82,15 @@ REPROG_EVENT_DIVERTED_RAW_XY = 0x01
 # The MX Master 4 haptic "Actions Ring" panel control id.
 ACTIONS_RING_CID = 0x01A0
 
-# setCidReporting flag bits (flags byte 1).
-_FLAG_DIVERT = 1 << 1
-_FLAG_REMAP_VALID = 1 << 4
-_FLAG_DIVERT_VALID = 1 << 5
+# setCidReporting flag bits (flags byte 1). Each value bit is followed by its
+# "valid"/update bit, as in Solaar (flag | flag << 1) and Familiar. Verified on
+# an MX Master 4 over Bolt: 0x33 reads back as 0x11 (diverted + raw-XY), 0x22
+# clears both. (The previous layout, divert=bit1/valid=bit5, sent 0x22, which
+# *un*-diverts, so the panel was never captured.)
+_FLAG_DIVERT = 1 << 0
+_FLAG_DIVERT_VALID = 1 << 1
+_FLAG_RAW_XY = 1 << 4
+_FLAG_RAW_XY_VALID = 1 << 5
 
 PressCallback = Callable[[int], None]
 # Called with (dx, dy) on each divertedRawXYEvent while the panel is held.
@@ -97,9 +103,12 @@ def build_set_cid_reporting_params(cid: int, divert: bool) -> list[int]:
     Sends the divert bit together with its valid/update mask so the device
     applies exactly that change and leaves remap/persist untouched.
     """
-    flags = _FLAG_DIVERT_VALID  # we are updating the divert bit...
+    # Update divert and raw-XY together. Raw-XY ("Mouse Gestures" mode) makes the
+    # firmware report sensor movement while the panel is held, which drives
+    # flick-to-pick and seek-scrub without needing Solaar.
+    flags = _FLAG_DIVERT_VALID | _FLAG_RAW_XY_VALID
     if divert:
-        flags |= _FLAG_DIVERT  # ...to "on".
+        flags |= _FLAG_DIVERT | _FLAG_RAW_XY
     return [
         (cid >> 8) & 0xFF,
         cid & 0xFF,

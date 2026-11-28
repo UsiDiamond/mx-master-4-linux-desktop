@@ -16,17 +16,15 @@ from mx4d.trigger import (
 def test_set_cid_reporting_params_divert_on():
     params = build_set_cid_reporting_params(ACTIONS_RING_CID, divert=True)
     assert params[0] == 0x01 and params[1] == 0xA0  # CID big-endian
-    flags = params[2]
-    assert flags & (1 << 1)  # divert bit set
-    assert flags & (1 << 5)  # divert-valid (update) bit set
+    # divert (bit0) + valid (bit1), raw-XY (bit4) + valid (bit5)
+    assert params[2] == 0x33
     assert params[3] == 0x00 and params[4] == 0x00  # no remap
 
 
 def test_set_cid_reporting_params_divert_off():
     params = build_set_cid_reporting_params(ACTIONS_RING_CID, divert=False)
-    flags = params[2]
-    assert not (flags & (1 << 1))  # divert bit clear
-    assert flags & (1 << 5)  # but the valid bit is still set so it applies
+    # only the valid bits: clears divert and raw-XY
+    assert params[2] == 0x22
 
 
 def test_parse_pressed_cids():
@@ -67,7 +65,7 @@ def test_press_release_cycle(transport, fake_device):
     last_set = [r for r in fake_device.requests if r[2] == 0x0D and (r[3] >> 4) == 0x3][
         -1
     ]
-    assert not (last_set[6] & (1 << 1))  # divert bit cleared on restore
+    assert last_set[6] == 0x22  # divert + raw-XY cleared (valid bits only) on restore
 
 
 def test_divert_disabled_does_nothing(transport, fake_device):
