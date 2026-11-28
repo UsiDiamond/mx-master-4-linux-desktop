@@ -175,7 +175,14 @@ def _ping_with_retries(transport: HidppTransport, attempts: int) -> bool:
         except HidppError:
             return True  # an error reply still proves the index is present
         except OSError:
-            return False  # write rejected; retrying will not help
+            # A broken pipe usually means the wrong interface, which is
+            # deterministic. But on a Bolt receiver the stall left by probing a
+            # sibling (non-HID++) interface also fails the NEXT write on the
+            # real HID++ node once, so a single retry is needed before giving up.
+            if attempt == 0 and attempts > 1:
+                time.sleep(WAKE_RETRY_DELAY)
+                continue
+            return False
         except HidppTimeout:
             if attempt + 1 < attempts:
                 time.sleep(WAKE_RETRY_DELAY)
