@@ -39,7 +39,10 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS
 # --- LayerShellQt (Wayland layer-shell surface) ---------------------------
 # Optional at configure time: on a pure-X11 box you can still build/run the
 # X11 path. We compile the Wayland code only when the package is found.
-find_package(LayerShellQt CONFIG QUIET)
+# Require 6: the code uses the Plasma 6 API (setDesiredSize, setActivateOnShow,
+# setCloseOnDismissed), and Ubuntu 24.04 / Mint 22 ship LayerShellQt 5.27 under
+# the same package name, which made the build fail instead of falling back.
+find_package(LayerShellQt 6 CONFIG QUIET)
 if(LayerShellQt_FOUND)
     message(STATUS "mx4-radial: LayerShellQt found, Wayland layer-shell enabled")
 else()
