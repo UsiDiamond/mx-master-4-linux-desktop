@@ -171,12 +171,14 @@ class Mx4Daemon:
                 self.device.transport,
                 self.device.haptic_index,
                 min_interval=self.config.debounce_interval,
-                preset_capabilities=mask,
+                # Over Bluetooth we can read the real mask (no contention).
+                preset_capabilities=None if self.device.transport.is_direct else mask,
             )
+            if self.device.transport.is_direct:
+                mask = self.haptics.read_capabilities()
             logger.info(
-                "Solaar coexist: skipped HID++ detection + capability read "
-                "(preset mask 0x%08X); haptics writes-only, Solaar owns settings "
-                "+ trigger",
+                "Solaar coexist: %s mask 0x%08X; Solaar owns settings + trigger",
+                "Bluetooth," if self.device.transport.is_direct else "preset",
                 mask,
             )
         else:
