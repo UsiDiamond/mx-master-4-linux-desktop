@@ -1,4 +1,5 @@
 #include "DaemonHaptics.h"
+#include "MenuConfig.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -6,6 +7,7 @@
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QLoggingCategory>
+#include <QSettings>
 
 Q_LOGGING_CATEGORY(lcHaptics, "mx4.haptics")
 
@@ -15,6 +17,17 @@ namespace {
 constexpr char kBusName[]   = "dev.usidiamond.mx4";
 constexpr char kObjectPath[] = "/dev/usidiamond/mx4";
 constexpr char kInterface[] = "dev.usidiamond.mx4.Daemon";
+
+// The user's waveform for a ring event from [trigger] in config.ini. Read on
+// each use (QSettings caches the parsed file) so edits apply without a restart.
+QString configuredWaveform(const char *key, const char *fallback)
+{
+    const QSettings ini(MenuConfig::configPath(), QSettings::IniFormat);
+    const QString group = QStringLiteral("trigger/");
+    const QString name =
+        ini.value(group + QLatin1String(key)).toString().trimmed();
+    return name.isEmpty() ? QString::fromLatin1(fallback) : name;
+}
 } // namespace
 
 DaemonHaptics::DaemonHaptics(QObject *parent)
@@ -89,6 +102,10 @@ void DaemonHaptics::play(const QString &waveform, bool debounced)
     }
     m_debounce.restart();
 
+    if (waveform.compare(QLatin1String("NONE"), Qt::CaseInsensitive) == 0) {
+        return; // the user turned this one off
+    }
+
     if (!daemonAvailable()) {
         qCDebug(lcHaptics) << "daemon absent; would PlayHaptic" << waveform;
         return;
@@ -107,7 +124,8 @@ void DaemonHaptics::play(const QString &waveform, bool debounced)
 
 void DaemonHaptics::tick()
 {
-    play(QStringLiteral("SUBTLE_COLLISION"), /*debounced=*/true);
+    play(configuredWaveform("ring_hover_waveform", "SUBTLE_COLLISION"),
+        /*debounced=*/true);
 }
 
 void DaemonHaptics::confirm()
@@ -115,17 +133,19 @@ void DaemonHaptics::confirm()
     // HAPPY_ALERT (0x05) IS in the observed firmware capability mask
     // (0x0001003C) and reads as a positive "committed" thump. COMPLETED is NOT
     // in that mask and would only survive via the daemon's fallback, so we send
-    // the supported waveform directly. (Cancel uses DAMP_STATE_CHANGE, also in
-    // the mask.)
-    play(QStringLiteral("HAPPY_ALERT"), /*debounced=*/false);
+    // the supported waveform directly. (Cancel uses DAMP_COLLISION, also in the
+    // mask.)
+    play(configuredWaveform("ring_click_waveform", "HAPPY_ALERT"),
+        /*debounced=*/false);
 }
 
 void DaemonHaptics::cancelBuzz()
 {
-    // DAMP_STATE_CHANGE (0x01) is a real firmware waveform (see docs/RESEARCH.md
-    // table); it reads as a soft "undo/dismiss". "DENIED" is NOT in the table
-    // and would silently no-op on real hardware.
-    play(QStringLiteral("DAMP_STATE_CHANGE"), /*debounced=*/false);
+    // DAMP_COLLISION (0x03) IS in the observed firmware capability mask and
+    // reads as a soft "undo/dismiss". DAMP_STATE_CHANGE (0x01) is NOT in that
+    // mask: the daemon would fall back to HAPPY_ALERT, the same as confirm().
+    play(configuredWaveform("ring_cancel_waveform", "DAMP_COLLISION"),
+        /*debounced=*/false);
 }
 
 } // namespace mx4

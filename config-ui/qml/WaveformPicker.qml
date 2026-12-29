@@ -12,9 +12,16 @@ RowLayout {
     property string value: ""
     signal valueEdited(string newValue)
 
+    // Offer "NONE" (stay silent) as the first choice.
+    property bool allowNone: false
+    readonly property var names: allowNone ? ["NONE"].concat(Config.waveformNames)
+                                           : Config.waveformNames
+
     // Build the display model from Config.waveformNames + Daemon support marks.
     // Recomputed whenever the daemon's capability knowledge changes.
     function displayName(name) {
+        if (name === "NONE")
+            return "None (no vibration)"
         return Daemon.supportedWaveform(name)
                 ? name
                 : name + "  (not on this device)"
@@ -23,7 +30,7 @@ RowLayout {
     ComboBox {
         id: combo
         Layout.fillWidth: true
-        model: Config.waveformNames
+        model: root.names
         Accessible.name: "Waveform"
 
         // Closed-combo display text: reactively re-evaluates the support mark
@@ -45,7 +52,7 @@ RowLayout {
         }
 
         function syncFromValue() {
-            var idx = Config.waveformNames.indexOf(root.value)
+            var idx = root.names.indexOf(root.value)
             currentIndex = idx >= 0 ? idx : 0
         }
 
@@ -53,7 +60,7 @@ RowLayout {
         onModelChanged: syncFromValue()
 
         onActivated: {
-            var name = Config.waveformNames[currentIndex]
+            var name = root.names[currentIndex]
             if (name !== root.value) {
                 root.value = name
                 root.valueEdited(name)
@@ -66,6 +73,7 @@ RowLayout {
 
     Button {
         text: "Test"
+        enabled: root.value !== "NONE"
         Accessible.name: "Test waveform " + root.value
         ToolTip.visible: hovered
         ToolTip.text: Daemon.available

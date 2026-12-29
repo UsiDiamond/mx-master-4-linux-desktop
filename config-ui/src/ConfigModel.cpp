@@ -329,6 +329,15 @@ void ConfigModel::load()
         : QStringLiteral("auto");
     m_triggerWaveform = ini.value(QStringLiteral("trigger/waveform"),
                                   QStringLiteral("HAPPY_ALERT")).toString();
+    m_ringClickWaveform =
+        ini.value(QStringLiteral("trigger/ring_click_waveform"),
+                  QStringLiteral("HAPPY_ALERT")).toString();
+    m_ringHoverWaveform =
+        ini.value(QStringLiteral("trigger/ring_hover_waveform"),
+                  QStringLiteral("SUBTLE_COLLISION")).toString();
+    m_ringCancelWaveform =
+        ini.value(QStringLiteral("trigger/ring_cancel_waveform"),
+                  QStringLiteral("DAMP_COLLISION")).toString();
 
     // [radial] center
     QString center = ini.value(QStringLiteral("radial/center/command")).toString();
@@ -452,6 +461,12 @@ bool ConfigModel::save()
             divertTriState(m_divertPanel));
     ini.set(QStringLiteral("trigger"), QStringLiteral("waveform"),
             m_triggerWaveform);
+    ini.set(QStringLiteral("trigger"), QStringLiteral("ring_click_waveform"),
+            m_ringClickWaveform);
+    ini.set(QStringLiteral("trigger"), QStringLiteral("ring_hover_waveform"),
+            m_ringHoverWaveform);
+    ini.set(QStringLiteral("trigger"), QStringLiteral("ring_cancel_waveform"),
+            m_ringCancelWaveform);
 
     // [radial] center + default + the segment list. We first drop any stale
     // numeric '<n>/...' keys (from a previously larger menu) so a removed slot
@@ -572,6 +587,21 @@ void ConfigModel::setTriggerWaveform(const QString &v)
 {
     if (m_triggerWaveform == v) return;
     m_triggerWaveform = v; markDirty(); emit changed();
+}
+void ConfigModel::setRingClickWaveform(const QString &v)
+{
+    if (m_ringClickWaveform == v) return;
+    m_ringClickWaveform = v; markDirty(); emit changed();
+}
+void ConfigModel::setRingHoverWaveform(const QString &v)
+{
+    if (m_ringHoverWaveform == v) return;
+    m_ringHoverWaveform = v; markDirty(); emit changed();
+}
+void ConfigModel::setRingCancelWaveform(const QString &v)
+{
+    if (m_ringCancelWaveform == v) return;
+    m_ringCancelWaveform = v; markDirty(); emit changed();
 }
 void ConfigModel::setCenterCommand(const QString &v)
 {
