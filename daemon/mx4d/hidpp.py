@@ -53,6 +53,10 @@ ROOT_FN_GET_PROTOCOL_VERSION = 0x01
 HIDPP_ERROR_REPORT_ID = 0x10
 HIDPP_ERROR_FEATURE = 0xFF
 
+# Device index of a mouse connected directly (Bluetooth) rather than through a
+# receiver. Such a device only accepts LONG reports.
+DIRECT_DEVICE_INDEX = 0xFF
+
 NotificationCallback = Callable[[bytes], None]
 
 
@@ -101,7 +105,8 @@ class HidppTransport:
         """Open ``path`` for read/write and start the reader thread.
 
         :param path: hidraw node, e.g. ``/dev/hidraw7``.
-        :param device_index: HID++ device index of the target (1..6).
+        :param device_index: HID++ device index of the target (1..6 behind a
+            receiver, :data:`DIRECT_DEVICE_INDEX` over Bluetooth).
         :param timeout: default per-request reply timeout in seconds.
         :param fd: an already-open file descriptor to use instead of opening
             ``path`` (test seam for an in-memory fake hidraw). The transport
@@ -183,6 +188,11 @@ class HidppTransport:
             if handlers and callback in handlers:
                 handlers.remove(callback)
 
+    @property
+    def is_direct(self) -> bool:
+        """Whether the device is connected directly (Bluetooth, no receiver)."""
+        return self.device_index == DIRECT_DEVICE_INDEX
+
     # -- core request/response ------------------------------------------
     def call(
         self,
@@ -203,6 +213,7 @@ class HidppTransport:
         :raises HidppError: on a HID++ error reply.
         :raises HidppTimeout: if no matching reply arrives in time.
         """
+        long = long or self.is_direct
         report_id = LONG_REPORT_ID if long else SHORT_REPORT_ID
         length = LONG_LEN if long else SHORT_LEN
         fb = func_byte(function_id, SOFTWARE_ID)
@@ -257,11 +268,17 @@ class HidppTransport:
         return reply
 
     def write_raw(self, report: bytes) -> None:
-        """Write a fully formed report verbatim (no reply is awaited).
+        """Write a fully formed report (no reply is awaited).
+
+        Sent verbatim, except that a short report is widened to a long one for a
+        directly connected (Bluetooth) device.
 
         Used for fire-and-forget commands such as the proven haptic "play"
         packet where we do not need to block on an echo.
         """
+        if self.is_direct and report[0] == SHORT_REPORT_ID:
+            # Bluetooth devices only accept long reports: same bytes, padded.
+            report = bytes([LONG_REPORT_ID]) + report[1:].ljust(LONG_LEN - 1, b"\x00")
         with self._send_lock:
             os.write(self._fd, report)
 
@@ -270,11 +287,12 @@ class HidppTransport:
         """Raise :class:`HidppError` if ``reply`` is a HID++ error report.
 
         A HID++ 2.0 error reply has the layout
-        ``10 <device_index> ff <feature_index> <function> <error_code>``.
+        ``10 <device_index> ff <feature_index> <function> <error_code>``
+        (report id ``11`` when the device is connected over Bluetooth).
         """
         if (
             len(reply) >= 6
-            and reply[0] == HIDPP_ERROR_REPORT_ID
+            and reply[0] in (HIDPP_ERROR_REPORT_ID, LONG_REPORT_ID)
             and reply[2] == HIDPP_ERROR_FEATURE
         ):
             raise HidppError(reply[3], function_id, reply[5])
@@ -333,13 +351,18 @@ class HidppTransport:
         feature_index, fb = report[2], report[3]
         software_id = fb & 0x0F
 
+        # Some Bluetooth devices answer with index 0x00 instead of 0xFF.
+        if self.is_direct and device_index == 0x00:
+            device_index = DIRECT_DEVICE_INDEX
+
         # A HID++ error report (10 .. ff ..) echoes feature index 0xFF rather
         # than our feature, but it DOES carry the offending feature index and
         # function in bytes 3/4. Route it to the in-flight request only if those
         # match the pending key, so a late error for an abandoned request cannot
         # spuriously raise on the next, unrelated call.
         is_error = (
-            report_id == HIDPP_ERROR_REPORT_ID and feature_index == HIDPP_ERROR_FEATURE
+            report_id in (HIDPP_ERROR_REPORT_ID, LONG_REPORT_ID)
+            and feature_index == HIDPP_ERROR_FEATURE
         )
         if is_error:
             with self._reply_cond:

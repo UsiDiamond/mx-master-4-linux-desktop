@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-from .hidpp import HidppError, HidppTimeout, HidppTransport
+from .hidpp import DIRECT_DEVICE_INDEX, HidppError, HidppTimeout, HidppTransport
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +138,28 @@ def list_receiver_nodes() -> list[str]:
     return bolt + other
 
 
+# HID_ID prefix of a Logitech device on the Bluetooth bus (bus 0005, vendor 046D).
+BLUETOOTH_HID_ID_PREFIX = "0005:0000046D:"
+
+
+def list_bluetooth_nodes() -> list[str]:
+    """Return ``/dev/hidraw*`` nodes of Logitech devices connected by Bluetooth."""
+    return [
+        node
+        for node in sorted(glob.glob("/dev/hidraw*"))
+        if _sysfs_hid_id(node).upper().startswith(BLUETOOTH_HID_ID_PREFIX)
+    ]
+
+
+def find_bluetooth_mx_master_4() -> Optional[MX4Device]:
+    """Return the MX Master 4 if it is connected directly over Bluetooth."""
+    for node in list_bluetooth_nodes():
+        device = _try_match(node, DIRECT_DEVICE_INDEX, attempts=SCAN_ATTEMPTS)
+        if device is not None:
+            return device
+    return None
+
+
 def read_device_name(transport: HidppTransport, name_index: int) -> str:
     """Read a device's marketing name via the DEVICE NAME feature (0x0005).
 
@@ -227,6 +249,14 @@ def _try_match(
             haptic_index=haptic_index,
             reprog_index=reprog_index,
         )
+    except PermissionError as exc:
+        logger.warning(
+            "no permission to open %s: %s (is the udev rule installed? "
+            "reconnect the mouse after installing it)",
+            path,
+            exc,
+        )
+        return None
     except (HidppError, HidppTimeout, OSError) as exc:
         logger.debug("no MX4 at %s index %d: %s", path, device_index, exc)
         if transport is not None:
@@ -240,7 +270,8 @@ def find_mx_master_4() -> MX4Device:
     Order:
 
     1. ``MX4_HIDRAW`` + ``MX4_DEVICE_INDEX`` if both are set (explicit override).
-    2. Scan every Logitech receiver node, indices 1..6, matching the device name.
+    2. Look for a Bluetooth-connected mouse, then scan every Logitech receiver
+       node, indices 1..6, matching the device name.
     3. As a last resort, try the env defaults (or the documented values).
 
     :raises RuntimeError: if no MX Master 4 can be found.
@@ -270,6 +301,9 @@ def find_mx_master_4() -> MX4Device:
     #    later pass (the cheap broken-pipe nodes keep passes inexpensive).
     nodes = list_receiver_nodes()
     for _scan_pass in range(SCAN_PASSES):
+        device = find_bluetooth_mx_master_4()
+        if device is not None:
+            return device
         for node in nodes:
             for index in PROBE_DEVICE_INDICES:
                 device = _try_match(node, index, attempts=SCAN_ATTEMPTS)
@@ -285,7 +319,8 @@ def find_mx_master_4() -> MX4Device:
             return device
 
     raise RuntimeError(
-        "MX Master 4 not found. Set MX4_HIDRAW and MX4_DEVICE_INDEX to point "
+        "MX Master 4 not found over Bluetooth or on a receiver. For a receiver, "
+        "you can set MX4_HIDRAW and MX4_DEVICE_INDEX to point "
         "at the receiver's HID++ hidraw node, e.g. MX4_HIDRAW=/dev/hidraw7 "
         "MX4_DEVICE_INDEX=2."
     )
@@ -346,14 +381,22 @@ def find_mx_master_4_coexist(
     starts a passive reader) and returns an :class:`MX4Device` with the given
     coordinates. No request/response is performed, so this never contends with a
     running Solaar.
+
+    The exception is a Bluetooth mouse: there is no shared receiver to contend
+    for, so it is detected and probed normally.
     """
+    if not hidraw:
+        device = find_bluetooth_mx_master_4()
+        if device is not None:
+            return device
     node = hidraw or bolt_node_from_solaar()
     if not node:
         nodes = list_receiver_nodes()
         node = nodes[0] if nodes else None
     if not node:
         raise RuntimeError(
-            "Solaar coexist: could not resolve the Bolt receiver hidraw node; "
+            "Solaar coexist: no MX Master 4 over Bluetooth and could not resolve "
+            "the Bolt receiver hidraw node; "
             "set MX4_HIDRAW=/dev/hidrawN"
         )
     transport = HidppTransport(node, device_index, timeout=0.5)

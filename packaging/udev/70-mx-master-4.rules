@@ -28,8 +28,8 @@ SUBSYSTEM!="hidraw", GOTO="mx4_end"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"
 
 # Bluetooth-attached MX Master 4 — the Logitech vendor id surfaces in the HID
-# device's modalias / phys instead of a USB idVendor; match the HID id prefix
+# device's kernel name instead of a USB idVendor; match its prefix
 # (0005 = Bluetooth bus, 046D = Logitech).
-SUBSYSTEM=="hidraw", KERNELS=="*0005:0000046D:*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="0005:046D:*", TAG+="uaccess"
 
 LABEL="mx4_end"
