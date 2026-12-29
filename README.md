@@ -95,7 +95,7 @@ flick_start = 260        ; slide distance that distinguishes a flick from a tap
 ; ring feedback waveforms; NONE = no vibration
 ring_click_waveform = HAPPY_ALERT
 ring_hover_waveform = SUBTLE_COLLISION
-ring_cancel_waveform = DAMP_STATE_CHANGE
+ring_cancel_waveform = DAMP_COLLISION
 
 [radial]
 center/command = plasma-systemmonitor   ; auto-detected Task Manager

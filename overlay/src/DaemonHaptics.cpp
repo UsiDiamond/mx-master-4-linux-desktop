@@ -133,18 +133,18 @@ void DaemonHaptics::confirm()
     // HAPPY_ALERT (0x05) IS in the observed firmware capability mask
     // (0x0001003C) and reads as a positive "committed" thump. COMPLETED is NOT
     // in that mask and would only survive via the daemon's fallback, so we send
-    // the supported waveform directly. (Cancel uses DAMP_STATE_CHANGE, also in
-    // the mask.)
+    // the supported waveform directly. (Cancel uses DAMP_COLLISION, also in the
+    // mask.)
     play(configuredWaveform("ring_click_waveform", "HAPPY_ALERT"),
         /*debounced=*/false);
 }
 
 void DaemonHaptics::cancelBuzz()
 {
-    // DAMP_STATE_CHANGE (0x01) is a real firmware waveform (see docs/RESEARCH.md
-    // table); it reads as a soft "undo/dismiss". "DENIED" is NOT in the table
-    // and would silently no-op on real hardware.
-    play(configuredWaveform("ring_cancel_waveform", "DAMP_STATE_CHANGE"),
+    // DAMP_COLLISION (0x03) IS in the observed firmware capability mask and
+    // reads as a soft "undo/dismiss". DAMP_STATE_CHANGE (0x01) is NOT in that
+    // mask: the daemon would fall back to HAPPY_ALERT, the same as confirm().
+    play(configuredWaveform("ring_cancel_waveform", "DAMP_COLLISION"),
         /*debounced=*/false);
 }
 

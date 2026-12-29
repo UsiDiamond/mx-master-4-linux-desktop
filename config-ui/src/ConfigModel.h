@@ -192,7 +192,7 @@ private:
     QString m_triggerWaveform = QStringLiteral("HAPPY_ALERT");
     QString m_ringClickWaveform = QStringLiteral("HAPPY_ALERT");
     QString m_ringHoverWaveform = QStringLiteral("SUBTLE_COLLISION");
-    QString m_ringCancelWaveform = QStringLiteral("DAMP_STATE_CHANGE");
+    QString m_ringCancelWaveform = QStringLiteral("DAMP_COLLISION");
     // [radial]
     QString m_centerCommand;
     QString m_centerLabel = QStringLiteral("Task Manager");

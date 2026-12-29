@@ -337,7 +337,7 @@ void ConfigModel::load()
                   QStringLiteral("SUBTLE_COLLISION")).toString();
     m_ringCancelWaveform =
         ini.value(QStringLiteral("trigger/ring_cancel_waveform"),
-                  QStringLiteral("DAMP_STATE_CHANGE")).toString();
+                  QStringLiteral("DAMP_COLLISION")).toString();
 
     // [radial] center
     QString center = ini.value(QStringLiteral("radial/center/command")).toString();
