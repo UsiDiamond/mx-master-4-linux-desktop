@@ -358,8 +358,10 @@ ApplicationWindow {
                                     model: ["command", "noop"]
                                     Accessible.name: qsTr("Segment %1 action type").arg(index + 1)
                                     currentIndex: modelData.actionType === "noop" ? 1 : 0
-                                    onActivated: Config.setSegmentField(index, "actionType",
-                                                                        model[currentIndex])
+                                    // Name the signal's argument: it is also called
+                                    // "index" and would hide the segment's index.
+                                    onActivated: (choice) => Config.setSegmentField(
+                                        index, "actionType", model[choice])
                                 }
 
                                 Label { text: qsTr("Command") }
