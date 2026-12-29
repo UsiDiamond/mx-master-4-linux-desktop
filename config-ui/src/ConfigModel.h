@@ -24,7 +24,10 @@ namespace mx4 {
  *   [source:notification]   enabled (true/false); waveform (name); intensity (0..100)
  *   [source:focus]          "
  *   [source:sound]          "
- *   [trigger]               divert_panel (true/false); waveform (name)
+ *   [trigger]               divert_panel (true/false); waveform (name);
+ *                           ring_click_waveform, ring_hover_waveform,
+ *                           ring_cancel_waveform (name, or NONE for silence;
+ *                           read by the overlay, preserved by the daemon)
  *   [radial]                center/command (QProcess::splitCommand argv, NO shell),
  *                           center/label, center/icon, default_menu,
  *                           count (int), and per-segment <n>/id, <n>/label,
@@ -71,6 +74,9 @@ class ConfigModel : public QObject
     // silently coercing it to "false".
     Q_PROPERTY(QString divertPanel READ divertPanel WRITE setDivertPanel NOTIFY changed)
     Q_PROPERTY(QString triggerWaveform READ triggerWaveform WRITE setTriggerWaveform NOTIFY changed)
+    Q_PROPERTY(QString ringClickWaveform READ ringClickWaveform WRITE setRingClickWaveform NOTIFY changed)
+    Q_PROPERTY(QString ringHoverWaveform READ ringHoverWaveform WRITE setRingHoverWaveform NOTIFY changed)
+    Q_PROPERTY(QString ringCancelWaveform READ ringCancelWaveform WRITE setRingCancelWaveform NOTIFY changed)
 
     // [radial] center
     Q_PROPERTY(QString centerCommand READ centerCommand WRITE setCenterCommand NOTIFY changed)
@@ -101,6 +107,9 @@ public:
     int hapticLevel() const { return m_hapticLevel; }
     QString divertPanel() const { return m_divertPanel; }
     QString triggerWaveform() const { return m_triggerWaveform; }
+    QString ringClickWaveform() const { return m_ringClickWaveform; }
+    QString ringHoverWaveform() const { return m_ringHoverWaveform; }
+    QString ringCancelWaveform() const { return m_ringCancelWaveform; }
     QString centerCommand() const { return m_centerCommand; }
     QString centerLabel() const { return m_centerLabel; }
     QString centerIcon() const { return m_centerIcon; }
@@ -116,6 +125,9 @@ public:
     void setHapticLevel(int v);
     void setDivertPanel(const QString &v);
     void setTriggerWaveform(const QString &v);
+    void setRingClickWaveform(const QString &v);
+    void setRingHoverWaveform(const QString &v);
+    void setRingCancelWaveform(const QString &v);
     void setCenterCommand(const QString &v);
     void setCenterLabel(const QString &v);
     void setCenterIcon(const QString &v);
@@ -178,6 +190,9 @@ private:
     // [trigger] — tri-state "auto"/"true"/"false" (default "auto").
     QString m_divertPanel = QStringLiteral("auto");
     QString m_triggerWaveform = QStringLiteral("HAPPY_ALERT");
+    QString m_ringClickWaveform = QStringLiteral("HAPPY_ALERT");
+    QString m_ringHoverWaveform = QStringLiteral("SUBTLE_COLLISION");
+    QString m_ringCancelWaveform = QStringLiteral("DAMP_STATE_CHANGE");
     // [radial]
     QString m_centerCommand;
     QString m_centerLabel = QStringLiteral("Task Manager");

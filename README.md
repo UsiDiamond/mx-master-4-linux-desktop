@@ -92,6 +92,10 @@ editable from the `mx4-config` GUI. Highlights:
 hold_threshold = 0.4     ; seconds; longer press = "hold"
 flick = true             ; slide-to-pick + seek-scrub
 flick_start = 260        ; slide distance that distinguishes a flick from a tap
+; ring feedback waveforms; NONE = no vibration
+ring_click_waveform = HAPPY_ALERT
+ring_hover_waveform = SUBTLE_COLLISION
+ring_cancel_waveform = DAMP_STATE_CHANGE
 
 [radial]
 center/command = plasma-systemmonitor   ; auto-detected Task Manager

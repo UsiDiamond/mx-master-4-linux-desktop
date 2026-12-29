@@ -226,6 +226,45 @@ ApplicationWindow {
                         onValueEdited: (v) => Config.triggerWaveform = v
                     }
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        text: qsTr("Ring click")
+                        Layout.preferredWidth: 160
+                    }
+                    WaveformPicker {
+                        Layout.fillWidth: true
+                        allowNone: true
+                        value: Config.ringClickWaveform
+                        onValueEdited: (v) => Config.ringClickWaveform = v
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        text: qsTr("Ring hover")
+                        Layout.preferredWidth: 160
+                    }
+                    WaveformPicker {
+                        Layout.fillWidth: true
+                        allowNone: true
+                        value: Config.ringHoverWaveform
+                        onValueEdited: (v) => Config.ringHoverWaveform = v
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        text: qsTr("Ring dismiss")
+                        Layout.preferredWidth: 160
+                    }
+                    WaveformPicker {
+                        Layout.fillWidth: true
+                        allowNone: true
+                        value: Config.ringCancelWaveform
+                        onValueEdited: (v) => Config.ringCancelWaveform = v
+                    }
+                }
             }
 
             // ====================================================== Radial menu
